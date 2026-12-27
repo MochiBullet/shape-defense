@@ -507,3 +507,123 @@ canvas {
 
 /* waveプレビュー圧縮 */
 .wave-preview { font-size: 10.5px !important; padding: 4px 7px !important; }
+
+
+/* ===== モバイル対応(幅980px以下) =====
+   キャンバスを画面幅にスケールし、UIを下に縦積み。
+   座標変換はcanvasPointが既にスケール対応済みなので入力も正しく動く。 */
+html, body {
+  touch-action: manipulation; /* ダブルタップズーム遅延を解消(ピンチズームは残る) */
+}
+canvas {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 980px) {
+  body {
+    padding: 8px;
+    display: block;
+  }
+
+  #app {
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* キャンバスを画面幅いっぱいにスケール(アスペクト比維持)
+     min-width:0 が要: flex itemはデフォルトで内容物(canvas固有幅960px)以下に
+       縮まないため、これがないと横スクロールが発生する */
+  #stage {
+    width: 100% !important;
+    max-width: 960px;
+    min-width: 0;
+    height: auto !important;
+    aspect-ratio: 960 / 576;
+  }
+  #ui { min-width: 0; }
+  canvas {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* UIパネルはキャンバスの下に全幅表示 */
+  #ui {
+    width: 100%;
+    max-width: 640px;
+    max-height: none;
+    overflow-y: visible;
+  }
+
+  /* ショップは4列に(タップしやすい大きさで一覧性確保) */
+  .shop-panel {
+    grid-template-columns: repeat(4, 1fr) !important;
+    gap: 6px;
+  }
+  .shop-btn {
+    padding: 8px 2px 7px;
+    gap: 2px;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .shop-btn .swatch svg { width: 22px; height: 22px; }
+  /* ボタン内テキストの最小幅はみ出し対策 */
+  .shop-btn * {
+    min-width: 0;
+  }
+
+  /* ボタンのタップ領域を指に合わせて拡大 */
+  .ctrl-row .action-btn {
+    min-height: 44px;
+    font-size: 12px;
+    padding: 10px 4px;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .action-btn {
+    min-height: 40px;
+  }
+
+  /* ステージ選択: 10列は入らないので5列の大きめセルに */
+  .stage-grid {
+    grid-template-columns: repeat(5, 1fr) !important;
+    width: 100% !important;
+    max-height: 55vh;
+    overflow-y: auto;
+  }
+  .stage-endless-btn {
+    width: 100% !important;
+    max-width: 520px;
+  }
+
+  /* 育成・メタショップは1列に */
+  .growth-overlay > div {
+    width: calc(100vw - 24px) !important;
+  }
+  .meta-shop-overlay > div {
+    width: calc(100vw - 24px) !important;
+  }
+
+  /* HUDを少しコンパクトに */
+  .hud .value { font-size: 15px; }
+
+  /* オーバーレイ内の大きすぎる文字を調整(inline styleを!importantで上書き) */
+  .stagewin-overlay > div:first-child,
+  .title-overlay > div:first-child {
+    font-size: 34px !important;
+    letter-spacing: 3px !important;
+  }
+}
+
+/* さらに狭い端末(420px以下)用の微調整 */
+@media (max-width: 420px) {
+  body { padding: 4px; font-size: 13px; }
+  .shop-panel {
+    grid-template-columns: repeat(3, 1fr) !important;
+  }
+  .shop-btn .name { font-size: 9px; }
+  .shop-btn span { font-size: 9px; }
+  .hud { gap: 4px 6px; }
+}

@@ -51,7 +51,14 @@ window.addEventListener('load', () => {
       if (btn) btn.click();
       pump(1);
     }
-    diag.textContent = JSON.stringify({ phase: state.phase, wave: state.wave, hasStage: !!state.stage });
+    const st = document.getElementById('stage');
+    const uiEl = document.getElementById('ui');
+    diag.textContent = JSON.stringify({
+      phase: state.phase, wave: state.wave,
+      scrollW: document.documentElement.scrollWidth,
+      innerW: window.innerWidth,
+      stageW: st?.offsetWidth, canvasW: canvas.offsetWidth, uiW: uiEl?.offsetWidth,
+    });
 
     if (mode === 'combat') {
       state.gold = 5000;
@@ -110,3 +117,15 @@ window.addEventListener('load', () => {
     });
   }, 250);
 });
+
+// 幅計測はレイアウト確定後に更新
+setTimeout(() => {
+  const st = document.getElementById('stage');
+  const uiEl = document.getElementById('ui');
+  diag.textContent = JSON.stringify({
+    scrollW: document.documentElement.scrollWidth,
+    innerW: window.innerWidth,
+    stageW: st?.offsetWidth, canvasW: canvas.offsetWidth, uiW: uiEl?.offsetWidth,
+    stageMinW: st ? getComputedStyle(st).minWidth : '?',
+  });
+}, 400);
