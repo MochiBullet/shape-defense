@@ -1,0 +1,4 @@
+# 開発用アーティファクト(ゲーム本体には不要)
+tools/backup/
+tools/shots/
+node_modules/
