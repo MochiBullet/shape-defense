@@ -1,7 +1,7 @@
 // sw.js — shape-defense PWA Service Worker
 // ローカルアセットは precache、Google Fonts は stale-while-revalidate
 const CACHE_PREFIX = 'shape-defense-';
-const CACHE = `${CACHE_PREFIX}v1`;
+const CACHE = `${CACHE_PREFIX}v2`;
 const FONT_CACHE = `${CACHE_PREFIX}fonts-v1`;
 
 const ASSETS = [
