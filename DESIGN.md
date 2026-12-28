@@ -406,3 +406,42 @@ export function isStageUnlocked(meta, n) // n <= cleared+1
 - 課金・通信・ランキング
 - スキルの個別UIツリー(育成画面のリスト表示で十分)
 - 敵の新種追加(v5の3種のまま)
+
+---
+
+## PWA化(2026-12-27・スマホで気軽に遊ぶ第1段、最終目標APK)
+
+### 目的
+スマホのブラウザから「ホーム画面に追加」でアプリのように起動・オフラインで遊べるようにする。
+最終目標はAPK(自分のスマホへのサイドロード)。PWAはその土台。
+
+### 方式比較(決定済み)
+- 採用: **manifest + Service Worker + 静的アセット全同梱のPWA** → 後段でCapacitorでAPK化(案B)
+- 却下: TWA(Bubblewrap)=ホスティング常時依存・assetlinks要・オフライン弱い / 自作最小WebView=雛形の自前保守
+
+### 構成
+- `manifest.webmanifest` — display: standalone、パスは全て相対(`./`)でGH Pagesサブパス/CF Pagesルート両対応
+- `sw.js` — precache(ローカル全ファイル) + Google Fontsはstale-while-revalidate
+- `icons/` — node生成PNG(180/192/512、maskable安全域内に収める)
+- index.html — manifest/theme-color/apple-touch-icon/SW登録の追記のみ
+- `tools/gen-icons.mjs` — アイコン生成器(zlib自前PNG、依存ゼロ)
+- `tools/pwa-verify.mjs` — PWA検証(manifest妥当・precache=実ファイル・SW構文・登録有無)
+
+### 完成条件
+1. HTTPS配信下で installable 要件(manifest+SW+icon)を満たす
+2. ホーム画面追加→standalone起動
+3. オフラインで起動・プレイ・セーブ継続
+4. v2/v5/v6ハーネス回帰なし
+
+### やらないこと
+- APK本体(次段)、Playストア公開、push通知・ネイティブ機能、ゲーム構造の変更
+- セーブのエクスポート/インポート(既知の制限: iOSのSafariセーブはホーム画面版に引き継がれない。WebKitの仕様)
+
+### 試験範囲
+node検証(manifest妥当・precache一覧=実ファイル・SW構文・登録有無) + 実機での追加/オフライン確認(もっちゃん)
+
+### 受け入れ条件(Codex設計レビュー2026-12-27)
+- ホーム画面版で必須資産の保存が完了した後は、通信なしのコールド起動からプレイ・保存・次回ロードまで成功する
+- 新版の取得に失敗しても、導入済みの版で同じ操作ができる(壊れた更新で起動不能にならない)
+- 更新は全タブ終了後に切り替わる(skipWaitingしない・activateで接頭辞付き自前キャッシュのみ掃除)
+- バックグラウンド進行は仕様(60秒キャップ付き実時間追いつき、main.js L400-402)
