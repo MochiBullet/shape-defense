@@ -101,18 +101,18 @@ const painter = (x, y) => {
   const t = y;
   let col = BG0.map((v, i) => v + (BG1[i] - v) * t);
 
-  // 射程リング(中央のタワーのオーラ)
-  const dC = Math.hypot(x - 0.5, y - 0.52);
+  // 射程リング(中央のタワーのオーラ)。真ん中に揃える
+  const dC = Math.hypot(x - 0.5, y - 0.5);
   if (dC > 0.30 && dC < 0.315) col = col.map((v, i) => v * 0.6 + CYAN[i] * 0.4);
 
-  // 敵: ピンク三角・金の円・緑の四角(パスを進む感じに配置)
-  if (inPoly(x, y, regular(0.30, 0.30, 0.085, 3, -Math.PI / 2 + 0.5))) col = PINK;
-  if (Math.hypot(x - 0.70, y - 0.30) < 0.062) col = GOLD;
-  if (inPoly(x, y, regular(0.30, 0.72, 0.062, 4, Math.PI / 4))) col = GREEN;
+  // 敵: リング上に左右対称に配置(ピンク三角・金の円は上、緑の四角は下の中央)
+  if (inPoly(x, y, regular(0.29, 0.30, 0.08, 3))) col = PINK;
+  if (Math.hypot(x - 0.71, y - 0.30) < 0.062) col = GOLD;
+  if (inPoly(x, y, regular(0.5, 0.78, 0.062, 4, Math.PI / 4))) col = GREEN;
 
   // 主役タワー: 中央の水色6角形 + 内側に小さい輝き
-  if (inPoly(x, y, regular(0.5, 0.52, 0.155, 6))) col = CYAN;
-  if (inPoly(x, y, star(0.5, 0.52, 0.095, 0.04, 5))) col = [240, 255, 255];
+  if (inPoly(x, y, regular(0.5, 0.5, 0.155, 6))) col = CYAN;
+  if (inPoly(x, y, star(0.5, 0.5, 0.095, 0.04, 5))) col = [240, 255, 255];
 
   return [...col.map((v) => Math.round(Math.min(255, Math.max(0, v)))), 255];
 };
