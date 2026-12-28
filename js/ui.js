@@ -1525,6 +1525,7 @@ export function initUI(state, canvas, actions) {
   );
 
   els = {
+    uiRoot: root,
     hudGold,
     hudLives,
     hudWave,
@@ -1568,6 +1569,7 @@ export function initUI(state, canvas, actions) {
     stageButtons: {},
     selVisible: null,
     overlayLayout: '',
+    uiVisible: null,
     wavePreviewVisible: null,
     wavePreviewSignature: null,
   };
@@ -1845,6 +1847,11 @@ function updateDom(state) {
     'titleBest',
     `ハイスコア: WAVE ${fmt(best.wave ?? 0)} / SCORE ${fmt(best.score ?? 0)}`,
   );
+  // 非ゲーム画面(タイトル/ステージ選択/クリア/オーバー)はUIパネル全体を隠す
+  const inGame = state.phase === 'build' || state.phase === 'wave' || state.phase === 'paused';
+  setVisible(els.uiRoot, 'uiVisible', inGame, 'flex');
+  document.body.classList.toggle('menu-phase', !inGame);
+
   setVisible(els.titleOverlay, 'titleVisible', state.phase === 'title', 'flex');
   setVisible(els.gameOverOverlay, 'gameOverVisible', state.phase === 'over', 'flex');
   setVisible(els.stageSelectOverlay, 'stageSelectVisible', state.phase === 'stageselect', 'flex');

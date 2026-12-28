@@ -526,6 +526,13 @@ canvas {
     display: block;
   }
 
+  /* 非ゲーム画面(タイトル等)はUIパネルを隠すので、残ったキャンバスを縦中央に */
+  body.menu-phase {
+    display: grid;
+    place-items: center;
+    min-height: 100svh;
+  }
+
   #app {
     flex-direction: column;
     align-items: center;
