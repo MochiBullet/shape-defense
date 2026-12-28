@@ -63,6 +63,8 @@ self.addEventListener('fetch', (e) => {
   }
 
   if (url.origin !== location.origin) return;
+  // スコープ外のパスには触らない(将来originルートに置かれても他アプリを汚染しない)
+  if (!url.pathname.startsWith(new URL(self.registration.scope).pathname)) return;
 
   // 画面遷移はキャッシュ優先→無ければindex.html(オフライン起動)
   if (req.mode === 'navigate') {
