@@ -4,6 +4,8 @@
 
 ## 遊ぶ
 
+公開中: https://mochibullet.github.io/shape-defense/ (PWA対応。スマホなら「ホーム画面に追加」でアプリ化・オフラインでも遊べる)
+
 ブラウザで `index.html` を開くだけ(ESモジュール使用のため、ローカルでは `python -m http.server` 等で配信してね)。
 
 ## システム
