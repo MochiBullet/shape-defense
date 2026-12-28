@@ -446,3 +446,40 @@ node検証(manifest妥当・precache一覧=実ファイル・SW構文・登録�
 - 更新は全タブ終了後に切り替わる(skipWaitingしない・activateで接頭辞付き自前キャッシュのみ掃除)
 - 運用ルール: 資産(HTML/CSS/JS/アイコン等)を変えるリリースでは必ず sw.js の CACHE 版を上げる。上げないとインストール済み端末に旧資産が残り続ける
 - バックグラウンド進行は仕様(60秒キャップ付き実時間追いつき、main.js L400-402)
+
+---
+
+## ポートレート回転モード（スマホ縦持ち最適化 / 2026-12 追記）
+
+### 目的
+スマホ縦持ち時、盤面(960x576)は画面幅キャップで小さすぎる（390px幅→タイル19.5px）。
+「縦長になってもいい」との指示により、縦持ちのまま盤面を大きくする。
+
+### 方式の選択
+| 案 | 内容 | 判定 |
+|---|---|---|
+| A. 盤面90°回転（採用） | CSS rotate で盤面の長辺を縦に → タイル1.67倍・敵は上→下に進行 | ゲーム論理を一切変えず最大の効果 |
+| B. 横持ち強制 | landscape を促す | 「縦でもいい」意向と不整合 |
+| C. 盤面グリッドを縦型に再設計 | 20x12 → 縦長セル配置 | ステージ生成全変更。範囲外 |
+
+### 実装
+- **回転条件**: `matchMedia('(orientation: portrait) and (max-width: 980px)')` → JS が `body.rot-board` を付与（CSS と同じ式・change で同期）。横持ち・PC は従来どおり。
+- **#stage**: 回転後の外形を持つボックスにする（aspect 576/960、height 駆動 `min(100vw*1.6667, 96svh)`、overflow:hidden）。canvas は絶対中央配置で rotate(90deg) — 盤面の左端(x=0,スポーン側)が上になる。
+- **入力**: `canvasPoint` が rot-board 時に逆変換（bx = 視覚y/k, by = 576 - 視覚x/k, k = rect.width/576）。
+- **canvas 内テキスト**: `drawTextRot` ヘルパ — 回転時は translate(x,y) + rotate(-90°) で正立描画。対象: floatTexts / BOSSバー / WAVE / PAUSED / GAME OVER。
+- **floatText のドリフト**: 回転時は -x 方向に流す（見た目上へ流れる）。
+- **DOM オーバーレイ**: title/gameOver/stageSelect/stageWin は回転時 #stage 全体(footprint)を覆う。growth/metaShop は元々 position:fixed inset:0 で無関係。
+
+### 完成の条件
+- 縦持ちスマホで盤面が見かけ上約1.67倍・タップ位置が正しい・canvas内文字が正立・オーバーレイが盤面を覆う・横持ちとPCは従来どおり・全ハーネスパス
+
+### やらないこと
+- ゲーム盤の論理変更（セル数・経路生成）
+- 横持ち(landscape)の最適化
+- ショップUIの別レイアウト化（現行グリッドのまま）
+
+### 試験
+- tools/pwa-verify.mjs（manifest/precache/SW構文）
+- tools v2/v5/v6 ハーネス回帰
+- node --check で構文検証
+- 実機確認は利用者（縦持ちで盤面サイズ・タップ・テキスト正立）

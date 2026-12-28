@@ -634,3 +634,27 @@ canvas {
   .shop-btn span { font-size: 9px; }
   .hud { gap: 4px 6px; }
 }
+
+/* ===== ポートレート回転モード(縦持ち時・DESIGN.md参照) =====
+   JS が matchMedia '(orientation: portrait) and (max-width: 980px)' と
+   同期して body.rot-board を付けた時だけ有効。横持ち・PCは従来どおり。
+   #stage は回転後の外形(576:960)を持ち、canvas は中央配置で90°回転。
+   盤面の左端(スポーン側)が上になり、敵は上→下に進行する。 */
+@media (orientation: portrait) and (max-width: 980px) {
+  body.rot-board #stage {
+    width: min(100%, calc(96vh * 0.6)) !important;
+    width: min(100%, calc(96svh * 0.6)) !important;
+    height: auto !important;
+    aspect-ratio: 576 / 960;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  body.rot-board #stage canvas {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 166.67%;
+    height: 60%;
+    transform: translate(-50%, -50%) rotate(90deg);
+  }
+}

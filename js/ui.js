@@ -85,8 +85,29 @@ function swatchSvg(kind, color) {
   return `<svg width="16" height="16" viewBox="0 0 16 16" style="display:block" aria-hidden="true">${body}</svg>`;
 }
 
+// ポートレート回転モード(縦持ちスマホで盤面を90°回転。DESIGN.md参照)
+const ROT_BOARD_QUERY = '(orientation: portrait) and (max-width: 980px)';
+const rotBoard = () => typeof document !== 'undefined' && !!document.body && document.body.classList.contains('rot-board');
+
+// 回転表示の canvas 内で文字だけ正立させる(要素の +90° を打ち消す -90° を先に掛ける)
+function drawTextRot(ctx, draw, x, y) {
+  if (!rotBoard()) { draw(x, y); return; }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-Math.PI / 2);
+  draw(0, 0);
+  ctx.restore();
+}
+
 function canvasPoint(canvas, e) {
   const rect = canvas.getBoundingClientRect();
+  if (rotBoard()) {
+    // 回転後の外形(rect)は 576k x 960k。盤面座標 bx=py/k, by=576-px/k
+    const k = rect.width / HEIGHT;
+    const x = (e.clientY - rect.top) / k;
+    const y = HEIGHT - (e.clientX - rect.left) / k;
+    return { x, y, tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) };
+  }
   const x = (e.clientX - rect.left) * (canvas.width / rect.width);
   const y = (e.clientY - rect.top) * (canvas.height / rect.height);
   return { x, y, tx: Math.floor(x / TILE), ty: Math.floor(y / TILE) };
@@ -267,11 +288,14 @@ function buyPerkUi(state, key) {
 
 function layoutCanvasOverlays() {
   if (!els || !overlayCanvas) return;
-  const left = overlayCanvas.offsetLeft || 0;
-  const top = overlayCanvas.offsetTop || 0;
-  const width = overlayCanvas.offsetWidth || overlayCanvas.width || WIDTH;
-  const height = overlayCanvas.offsetHeight || overlayCanvas.height || HEIGHT;
-  const key = `${left}:${top}:${width}:${height}`;
+  const rot = rotBoard();
+  const stage = overlayCanvas.parentElement;
+  // 回転時は #stage が回転後の外形なのでオーバーレイはそれをそのまま覆う
+  const left = rot ? 0 : (overlayCanvas.offsetLeft || 0);
+  const top = rot ? 0 : (overlayCanvas.offsetTop || 0);
+  const width = rot ? (stage?.clientWidth || overlayCanvas.width || WIDTH) : (overlayCanvas.offsetWidth || overlayCanvas.width || WIDTH);
+  const height = rot ? (stage?.clientHeight || overlayCanvas.height || HEIGHT) : (overlayCanvas.offsetHeight || overlayCanvas.height || HEIGHT);
+  const key = `${rot ? 'r' : ''}${left}:${top}:${width}:${height}`;
   if (cache.overlayLayout === key) return;
   cache.overlayLayout = key;
   for (const overlay of [els.titleOverlay, els.gameOverOverlay, els.stageSelectOverlay, els.stageWinOverlay]) {
@@ -1313,6 +1337,16 @@ export function initUI(state, canvas, actions) {
   overlayCanvas = canvas;
   fallbackMetaShopOpen = false;
 
+  // ポートレート回転モード: 縦持ちモバイルでは body.rot-board を付け、
+  // CSSが盤面を90°回転する(style.css末尾参照)。向き変更・リサイズで追従。
+  const rotMedia = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(ROT_BOARD_QUERY) : null;
+  const syncRotBoard = () => document.body.classList.toggle('rot-board', !!(rotMedia && rotMedia.matches));
+  syncRotBoard();
+  if (rotMedia) {
+    if (rotMedia.addEventListener) rotMedia.addEventListener('change', syncRotBoard);
+    else if (rotMedia.addListener) rotMedia.addListener(syncRotBoard);
+  }
+
   const root = document.getElementById('ui');
   root.textContent = '';
 
@@ -2272,9 +2306,12 @@ function drawFloatTexts(state, ctx) {
     ctx.font = `bold ${size}px sans-serif`;
     ctx.lineWidth = Math.max(2, size / 5);
     ctx.strokeStyle = 'rgba(0, 0, 0, 0.72)';
-    ctx.strokeText(value, text.x, text.y);
-    ctx.fillStyle = crit ? '#ffd75e' : (text.color || '#ffffff');
-    ctx.fillText(value, text.x, text.y);
+    const fillColor = crit ? '#ffd75e' : (text.color || '#ffffff');
+    drawTextRot(ctx, (tx, ty) => {
+      ctx.strokeText(value, tx, ty);
+      ctx.fillStyle = fillColor;
+      ctx.fillText(value, tx, ty);
+    }, text.x, text.y);
   }
   ctx.restore();
 }
@@ -2330,12 +2367,35 @@ function drawBossHpBar(state, ctx) {
   if (!boss) return;
 
   const ratio = clamp((boss.hp ?? 0) / (boss.maxHp || 1), 0, 1);
+
+  ctx.save();
+  if (rotBoard()) {
+    // 回転表示では板面左端の縦バーが見た目上「画面上端の横バー」になる
+    // (板面 +y 方向が視覚の -x。板面下端側から埋めると視覚では左から埋まる)
+    const bw = 18, bx = 8, by = 20, bh = HEIGHT - 40;
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.fillStyle = '#ff3131';
+    ctx.fillRect(bx + 2, by + bh - 2 - (bh - 4) * ratio, bw - 4, (bh - 4) * ratio);
+    ctx.strokeStyle = '#ffd166';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(bx, by, bw, bh);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.fillStyle = '#ffffff';
+    drawTextRot(ctx, (tx, ty) => {
+      ctx.fillText(`BOSS ${Math.max(0, Math.ceil(boss.hp ?? 0))} / ${Math.ceil(boss.maxHp ?? 0)}`, tx, ty);
+    }, bx + bw / 2, by + bh / 2);
+    ctx.restore();
+    return;
+  }
+
   const width = WIDTH * 0.8;
   const height = 18;
   const x = (WIDTH - width) / 2;
   const y = 10;
 
-  ctx.save();
   ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
   ctx.fillRect(x, y, width, height);
   ctx.fillStyle = '#ff3131';
@@ -2347,7 +2407,9 @@ function drawBossHpBar(state, ctx) {
   ctx.textBaseline = 'middle';
   ctx.font = 'bold 11px sans-serif';
   ctx.fillStyle = '#ffffff';
-  ctx.fillText(`BOSS ${Math.max(0, Math.ceil(boss.hp ?? 0))} / ${Math.ceil(boss.maxHp ?? 0)}`, WIDTH / 2, y + height / 2 + 0.5);
+  drawTextRot(ctx, (tx, ty) => {
+    ctx.fillText(`BOSS ${Math.max(0, Math.ceil(boss.hp ?? 0))} / ${Math.ceil(boss.maxHp ?? 0)}`, tx, ty);
+  }, WIDTH / 2, y + height / 2 + 0.5);
   ctx.restore();
 }
 
@@ -2363,11 +2425,13 @@ function drawWaveBanner(state, ctx) {
   ctx.font = '900 64px sans-serif';
   ctx.lineWidth = 8;
   ctx.strokeStyle = 'rgba(0, 0, 0, 0.68)';
-  ctx.strokeText(`WAVE ${fmt(state.wave)}`, WIDTH / 2, HEIGHT / 2 - 8);
-  ctx.fillStyle = '#e8ecff';
-  ctx.shadowColor = 'rgba(77, 216, 255, 0.85)';
-  ctx.shadowBlur = 22;
-  ctx.fillText(`WAVE ${fmt(state.wave)}`, WIDTH / 2, HEIGHT / 2 - 8);
+  drawTextRot(ctx, (tx, ty) => {
+    ctx.strokeText(`WAVE ${fmt(state.wave)}`, tx, ty);
+    ctx.fillStyle = '#e8ecff';
+    ctx.shadowColor = 'rgba(77, 216, 255, 0.85)';
+    ctx.shadowBlur = 22;
+    ctx.fillText(`WAVE ${fmt(state.wave)}`, tx, ty);
+  }, WIDTH / 2, HEIGHT / 2 - 8);
   ctx.restore();
 }
 
@@ -2379,10 +2443,13 @@ function drawPaused(ctx) {
   ctx.textBaseline = 'middle';
   ctx.font = '900 58px sans-serif';
   ctx.fillStyle = 'rgba(232, 236, 255, 0.9)';
-  ctx.fillText('PAUSED', WIDTH / 2, HEIGHT / 2);
+  drawTextRot(ctx, (tx, ty) => ctx.fillText('PAUSED', tx, ty), WIDTH / 2, HEIGHT / 2);
   ctx.font = 'bold 15px sans-serif';
   ctx.fillStyle = 'rgba(196, 205, 234, 0.82)';
-  ctx.fillText('P / ⏸ で再開', WIDTH / 2, HEIGHT / 2 + 48);
+  // 回転時は盤面+yが視覚の左になるので、下にずらすには板面+xにずらす
+  const subX = rotBoard() ? WIDTH / 2 + 48 : WIDTH / 2;
+  const subY = rotBoard() ? HEIGHT / 2 : HEIGHT / 2 + 48;
+  drawTextRot(ctx, (tx, ty) => ctx.fillText('P / ⏸ で再開', tx, ty), subX, subY);
   ctx.restore();
 }
 
@@ -2405,22 +2472,22 @@ function drawGameOver(state, ctx) {
 
   ctx.fillStyle = '#e8ecff';
   ctx.font = '900 52px sans-serif';
-  ctx.fillText('GAME OVER', WIDTH / 2, 92);
+  drawTextRot(ctx, (tx, ty) => ctx.fillText('GAME OVER', tx, ty), WIDTH / 2, 92);
 
   if (state.newBest) {
     ctx.font = 'bold 19px sans-serif';
     ctx.fillStyle = '#ffd166';
-    ctx.fillText('到達waveベスト更新!', WIDTH / 2, 132);
+    drawTextRot(ctx, (tx, ty) => ctx.fillText('到達waveベスト更新!', tx, ty), WIDTH / 2, 132);
   }
 
   ctx.font = 'bold 23px sans-serif';
   ctx.fillStyle = '#e8ecff';
-  ctx.fillText(`SCORE: ${fmt(state.score)}`, WIDTH / 2, 174);
-  ctx.fillText(`WAVE: ${fmt(state.wave)}`, WIDTH / 2, 208);
+  drawTextRot(ctx, (tx, ty) => ctx.fillText(`SCORE: ${fmt(state.score)}`, tx, ty), WIDTH / 2, 174);
+  drawTextRot(ctx, (tx, ty) => ctx.fillText(`WAVE: ${fmt(state.wave)}`, tx, ty), WIDTH / 2, 208);
 
   ctx.font = 'bold 17px sans-serif';
   ctx.fillStyle = '#c4cdea';
-  ctx.fillText(`総キル数: ${fmt(totalKills)}　／　今回獲得DP: ${fmt(dp)}`, WIDTH / 2, 246);
+  drawTextRot(ctx, (tx, ty) => ctx.fillText(`総キル数: ${fmt(totalKills)}　／　今回獲得DP: ${fmt(dp)}`, tx, ty), WIDTH / 2, 246);
   ctx.restore();
 }
 

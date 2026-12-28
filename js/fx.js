@@ -4,10 +4,13 @@ export function updateFx(state, dtMs) {
   if (!Array.isArray(state.floatTexts)) state.floatTexts = [];
 
   // 既存の浮遊テキストを更新(新規分はこのフレームでは減らさない)
+  // ポートレート回転表示では盤面-x方向が視覚の「上」なので、ドリフト軸をxにする
+  const rot = typeof document !== 'undefined' && !!document.body && document.body.classList.contains('rot-board');
   for (let i = state.floatTexts.length - 1; i >= 0; i--) {
     const text = state.floatTexts[i];
     text.life -= dtMs;
-    text.y += text.vy * dtMs / 1000;
+    if (rot) text.x += text.vy * dtMs / 1000;
+    else text.y += text.vy * dtMs / 1000;
     if (text.life <= 0) state.floatTexts.splice(i, 1);
   }
 
